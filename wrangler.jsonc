@@ -1,0 +1,8 @@
+{
+  "name": "local-marketplace",
+  "main": "src/server.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "public" },
+  // Before deploying: `npx wrangler kv namespace create DB` and paste the real id
+  "kv_namespaces": [{ "binding": "DB", "id": "local" }]
+}

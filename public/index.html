@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Business Digital Marketplace</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz@9..144&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
+<style>
+:root{--g:#1e4a38;--ink:#17241f;--mut:#566b62;--line:#dfe8e3;--mint:#e3f4ea}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.6 'Plus Jakarta Sans',sans-serif;color:var(--ink);background:#fff}
+h1,h2,h3{font-family:Fraunces,serif;font-weight:400;line-height:1.15;margin:0 0 12px}h1{font-size:clamp(40px,6vw,68px)}h2{font-size:38px}
+section,nav{padding:56px max(20px,calc(50% - 690px))}
+nav{position:sticky;top:0;z-index:999;background:#fff;border-bottom:1px solid var(--line);padding-block:16px;display:flex;gap:28px;flex-wrap:wrap;align-items:center}
+a{color:var(--mut);text-decoration:none}nav b{font-family:Fraunces,serif;margin-right:auto;color:var(--g);font-size:19px}
+button,.btn{background:var(--g);color:#fff;border:0;border-radius:40px;padding:12px 24px;font:600 15px inherit;cursor:pointer}
+input,select{padding:13px 18px;border:1px solid var(--line);border-radius:14px;font:inherit;min-width:0}
+.hero{background:linear-gradient(120deg,#eaf8f1,#fff 55%,#f7f9e8)}
+form,.row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.card{border:1px solid var(--line);border-radius:28px;padding:28px;color:var(--mut)}.card h3{color:var(--ink);font-size:23px}
+.chip{background:#fff;color:var(--mut);border:1px solid var(--line);padding:6px 14px}
+#map{height:460px;border-radius:28px;z-index:0}
+</style></head><body>
+<nav><b>Local Business Digital Marketplace</b><a href="#browse">Browse vendors</a><a href="#orders">Your orders</a><a href="#about">Our SDG 8 work</a><a class="btn" style="color:#fff" href="#list">List your shop</a></nav>
+<section class="hero"><p>In support of SDG 8</p><h1>Local Business<br>Digital Marketplace</h1>
+<p style="font-size:22px;color:var(--g)">Discover Local. Shop Local. Grow Local.</p>
+<form id="search"><input name="place" list="areas" placeholder="Area or PIN code"><input name="q" placeholder="Search shops, products"><button>Search</button><button type="button" id="me" class="chip">Use my current location</button></form>
+<datalist id="areas"></datalist><p>Demo prototype: listings marked “Sample listing” are fictional.</p></section>
+<section><h2>Find local. Shop local. Grow local.</h2><div class="grid">
+<div class="card"><h3>1. Set your area</h3>Choose your neighbourhood or share your location to see shops around you.</div>
+<div class="card"><h3>2. Find what you need</h3>Search by shop name, category or product.</div>
+<div class="card"><h3>3. Buy from a neighbour</h3>Call, visit or send a request. No middlemen or delivery fees.</div></div></section>
+<section id="browse"><h2>What are you looking for today?</h2><div class="row" id="cats"></div><div id="map"></div><p id="count" aria-live="polite"></p><div class="grid" id="vendors"></div></section>
+<section id="orders"><h2>Your orders</h2><div id="orderList"></div></section>
+<section id="list" class="hero"><h2>List your shop</h2><p>Every listing is reviewed before it appears.</p>
+<form id="add"><input name="name" placeholder="Shop name" required><input name="phone" placeholder="Phone number" required><select name="area" required></select><select name="category" required></select><input name="products" placeholder="What you sell"><button>Submit for review</button></form><p id="msg" role="status"></p></section>
+<section id="about"><h2>Our SDG 8 work</h2><p>Buying from neighbourhood shops keeps income and jobs local, supporting decent work and economic growth.</p></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const api=async(p,body)=>{const r=await fetch('/api/'+p,body&&{method:'POST',body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);return d};
+let filter={}, saved=[]; try{saved=JSON.parse(localStorage.orders||'[]')}catch{}
+const map=window.L&&L.map('map').setView([12.97,77.62],11), pins=map&&L.layerGroup().addTo(map);
+if(map)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
+async function load(){
+  const v=await api('vendors?'+new URLSearchParams(filter));
+  $('#count').textContent=v.length?`${v.length} shops`:'No shops match. Try another area or clear the search.';
+  $('#vendors').innerHTML=v.map(s=>`<div class="card"><h3>${esc(s.name)}</h3><p>${esc(s.category)}, ${esc(s.area)}${s.distance!=null?`, ${s.distance.toFixed(1)} km`:''}<br>${s.sample?'Sample listing':`<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>`}</p><button data-id="${esc(s.id)}">Send request</button></div>`).join('');
+  if(map){pins.clearLayers();v.forEach(s=>L.circleMarker([s.lat,s.lng],{color:'#1e4a38',fillOpacity:.6}).bindPopup(esc(s.name)).addTo(pins))}
+}
+async function orders(){
+  const o=saved.length?await api('orders?ids='+saved.join(',')):[];
+  $('#orderList').innerHTML=o.map(x=>`<p>${esc(x.item)} from ${esc(x.vendor)} (${esc(x.status)})</p>`).join('')||'<p>No orders yet. Pick a shop and send a request.</p>';
+}
+$('#vendors').onclick=async e=>{
+  const id=e.target.dataset.id, item=id&&prompt('What do you need?'); if(!item)return;
+  try{const o=await api('orders',{vendorId:id,item});saved=[o.id,...saved].slice(0,20);try{localStorage.orders=JSON.stringify(saved)}catch{};await orders();location.hash='orders'}catch(x){alert(x.message)}
+};
+$('#search').onsubmit=e=>{e.preventDefault();filter=Object.fromEntries(new FormData(e.target));load();location.hash='browse'};
+$('#me').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{filter={lat:p.coords.latitude,lng:p.coords.longitude};load();location.hash='browse'},()=>alert('Location is blocked. Type your area instead.'));
+$('#add').onsubmit=async e=>{e.preventDefault();try{await api('vendors',Object.fromEntries(new FormData(e.target)));e.target.reset();$('#msg').textContent='Submitted for review.'}catch(x){$('#msg').textContent=x.message}};
+api('meta').then(m=>{
+  const opt=(a,l)=>`<option value="">${l}</option>`+a.map(x=>`<option>${x}</option>`).join('');
+  $('#areas').innerHTML=opt(m.areas,'');$('[name=area]').innerHTML=opt(m.areas,'Area');$('[name=category]').innerHTML=opt(m.categories,'Category');
+  $('#cats').innerHTML=['All',...m.categories].map(c=>`<button class="chip">${c}</button>`).join('');
+  $('#cats').onclick=e=>{if(!e.target.matches('button'))return;const c=e.target.textContent;c==='All'?filter={}:filter.category=c;load()};
+});
+load();orders();
+</script></body></html>
